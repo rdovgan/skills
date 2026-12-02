@@ -22,6 +22,12 @@ Writes PRDs in Operator's house style: milestone-based structure with a "Definit
 
 See [skills/prd/SKILL.md](skills/prd/SKILL.md).
 
+### drawio-skill
+
+Creates and edits draw.io / diagrams.net diagrams as editable `.drawio` files: architecture, UML/ERD/sequence, BPMN, network and swimlane views, from a description or converted from code, Terraform, K8s, SQL and API schemas. Also syncs, queries, reviews and exports existing diagrams. Needs Python 3; the draw.io desktop app (`brew install drawio`) for PNG/SVG/PDF export and Graphviz for auto-layout are optional. Has `disable-model-invocation: true`, so call it explicitly with `/drawio-skill`. Vendored from [Agents365-ai/drawio-skill](https://github.com/Agents365-ai/drawio-skill) (MIT, v3.5.0, commit `454053e`).
+
+See [skills/drawio-skill/SKILL.md](skills/drawio-skill/SKILL.md).
+
 ### migration-safety-brakes
 
 Hard guardrails for Liquibase migrations under `db/changelog/`. It refuses unsafe changeset work rather than helping perform it: no reading `src/main/resources/**` config or secrets, no operating outside the repo, no shelling out to apply migrations against a live DB, no editing changesets that already ran in production, no unguarded column/table drops or in-place type changes, no fake rollback blocks. Additive changesets (new tables, nullable columns, indexes) are still allowed.
