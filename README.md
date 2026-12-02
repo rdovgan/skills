@@ -18,7 +18,7 @@ See [skills/consolidate/SKILL.md](skills/consolidate/SKILL.md).
 
 ### prd
 
-Writes PRDs in Operator's house style: milestone-based structure with a "Definition of done" acceptance line and post-milestone "Update" log per milestone, a "Pre-PRD action items" gate, linked ADRs, a runtime-vs-operator responsibilities split, and lean PRDs that split into siblings before they sprawl. Ships `scripts/new-prd.js` and `scripts/bootstrap-prd.js` plus templates and reference conventions. Vendored from [Yuripetusko/skills](https://github.com/Yuripetusko/skills/tree/main/skills/prd).
+Writes PRDs in Operator's house style: milestone-based structure with a "Definition of done" acceptance line and post-milestone "Update" log per milestone, a "Pre-PRD action items" gate, linked ADRs, a runtime-vs-operator responsibilities split, and lean PRDs that split into siblings before they sprawl. Ships `scripts/new-prd.js` and `scripts/bootstrap-prd.js` plus templates and reference conventions.
 
 See [skills/prd/SKILL.md](skills/prd/SKILL.md).
 
@@ -57,6 +57,12 @@ See [skills/commit/SKILL.md](skills/commit/SKILL.md).
 End-to-end pre-PR pass for a working branch: run `refactor`, run `junit`, get the module build green (`mvn -o test`), save a session summary, commit with a clean message, push, then print a filled PR description and the Bitbucket create-PR link. Does not open the PR. Stops before push on a protected branch or an unexplained red build.
 
 See [skills/pr/SKILL.md](skills/pr/SKILL.md).
+
+### session-summary
+
+Saves the session to an Obsidian vault as two linked notes: a dry technical extract and a rich summary with a mermaid diagram. Tags and key phrases feed a searchable `Keywords.md` index, a daily log row is written, and the session gets a `/rename` slug. Re-running in the same session updates the notes in place. Ships `scripts/save_session.sh`, which the skill expects at `~/.claude/scripts/`; the vault path is set at the top of the script and can be overridden with `VAULT`.
+
+See [skills/session-summary/SKILL.md](skills/session-summary/SKILL.md).
 
 ## Install
 
