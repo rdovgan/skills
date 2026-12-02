@@ -64,6 +64,12 @@ Saves the session to an Obsidian vault as two linked notes: a dry technical extr
 
 See [skills/session-summary/SKILL.md](skills/session-summary/SKILL.md).
 
+### unslop-anything
+
+Finds and fixes AI-generated, vibe-coded, or template-looking UI and UX in mobile apps (SwiftUI, UIKit, Compose, React Native, Flutter, Ionic) and web apps (React, Next.js, Vue, Svelte, Astro, Angular, plain HTML/CSS, Tailwind). Checks UX failures first (slow lists, layout shift, interrupting popups, "Oops" errors), then generic looks. Commands: `review`, `treat`, `style <name>`, `scan`, `chart`, `follow-up`; styles: material-you, ios-native, monochrome, editorial. Ships a code-based detector (`scripts/detect.js`, needs Node, no dependencies). Vendored from [erkamyaman/unslop-anything](https://github.com/erkamyaman/unslop-anything) (MIT, v3.4.1, commit `3f34aa6`).
+
+See [skills/unslop-anything/SKILL.md](skills/unslop-anything/SKILL.md).
+
 ## Install
 
 Point Claude Code at this directory as a skills source, or copy a skill folder into `~/.claude/skills/`:
