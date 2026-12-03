@@ -70,6 +70,12 @@ Finds and fixes AI-generated, vibe-coded, or template-looking UI and UX in mobil
 
 See [skills/unslop-anything/SKILL.md](skills/unslop-anything/SKILL.md).
 
+### apple-design
+
+Reviews and improves iOS, macOS, and cross-platform UI/UX against Apple's Human Interface Guidelines: accessibility, typography, color, layout, navigation, components, dark mode, Liquid Glass. Works from screenshots, Figma, wireframes, or source code. Ships the HIG pages as Markdown under `references/hig/` (iOS, iPadOS, macOS only) with a lookup table; `scripts/pull-hig.mjs` re-pulls them from developer.apple.com (Node 18+). Vendored from [dickwu/apple-design-skill](https://github.com/dickwu/apple-design-skill) (MIT, commit `ab027f0`).
+
+See [skills/apple-design/SKILL.md](skills/apple-design/SKILL.md).
+
 ## Install
 
 Point Claude Code at this directory as a skills source, or copy a skill folder into `~/.claude/skills/`:
