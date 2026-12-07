@@ -19,8 +19,9 @@ Find the code's shape first, then take the matching pattern. Each page gets one 
 
 The template implements it: `NODES` on a grid (`c`, `r`), `EDGES` with short labels taken from the condition (`429/5xx`, `included="no"`), `run(v)` returning `trace` (`{n, note}` per visited node). Notes carry the live values (`got 503`, `3 = max`).
 
-- Lay out the main path left to right on one row; branches go up or down; loops close as a triangle. Lines are straight, so avoid two edges crossing: move a node a column rather than accept a crossing.
-- 4-9 nodes. More means two pages or a collapsed sub-flow (one node "Unbundle taxes" with its own section below).
+- Lay out the main path left to right on one row; branches go up or down from it into the row above or below. Links are straight when two nodes share a row or column, otherwise vertical first, then across. Place nodes so no link runs through a node or crosses another link: move a node a column rather than accept it. A loop closes as a rectangle (down, back, up).
+- Label only the branch links, with the condition as a short pill (`429/5xx`, `unit busy`); the main path needs no labels.
+- 4-10 nodes. More means two pages or a collapsed sub-flow (one node "Unbundle taxes" with its own section below).
 - `good`/`bad` kinds only for terminal outcomes.
 
 ## 2. Calculation

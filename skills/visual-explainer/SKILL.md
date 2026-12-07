@@ -104,10 +104,18 @@ Reply with: the link or path, one line on what the page shows, and any assumptio
 
 ## Quality bar
 
+Tidy beats clever. The template's layout is the house look: keep its components and only fill them.
+
+- **Even controls.** Every button, select, input and switch is one height (`--h`) and one radius (`--r`). Scenario presets are equal-width tabs in one grid (`.tabs`), never a ragged wrap of buttons. Booleans are switch rows (`.tgl`), not loose checkboxes.
+- **No hanging text.** Labels never wrap. Tab labels are 2-3 words; switch and field labels fit on one line; a hint sits to the right of its label, not under the control. Tile values are a word or a number; longer detail belongs in the status line or the trace note. Columns stay aligned: the trace is a three-column grid (number | node | note), and the code references are a table.
+- **Say how to use it.** A three-item `.how` row above the tabs: pick a scenario, read the result, step through. Every input has a `help` line under it saying what it changes. Inputs that don't matter for the current values are dimmed with an `idle` line saying why (`when(v)`), so the reader sees why there are so many switches.
+- **Split long forms into steps.** Past about six inputs, use INPUTS `group`s: each becomes a numbered form step with a one-line `intro` and Back/Next. The usual split is what the caller sends, then what the system finds (DB, services). All switches on in the second step should be the happy path.
+- **Result first.** Status block (verdict colour + one detail line), then equal tiles, then flags as equal chips. On narrow screens the result and the diagram come before the form (`order: -1`), so a change is visible where it is made.
 - Light and dark both read well; the artifact viewer sets `data-theme`, and the template handles it.
-- Works at 360px: the diagram sits in `.scroll` and the columns stack. Controls are at least 40px high with a visible focus ring. Inputs are 16px so phones don't zoom.
+- Works at 360px: the diagram sits in `.scroll` and the columns stack. Visible focus ring, 16px inputs so phones don't zoom.
 - The keyboard works: buttons, inputs, ←/→ to step.
 - Colour never carries meaning alone: a label, ✓/✗ or the text says it too.
-- Diagram: edges labelled with the condition, 4-9 nodes, no crossings, labels in their own space. No Mermaid, no libraries unless a chart truly needs one (then a UMD build pinned to an exact version from cdnjs).
+- Diagram: right-angled links (straight, or vertical first then across), labels as pills on the branch links only, 4-10 nodes, no link crossing a node or another link. No Mermaid, no libraries unless a chart truly needs one (then a UMD build pinned to an exact version from cdnjs).
+- Look at the page in the browser before delivering. Check that nothing wraps, overlaps, clips or floats, at full width and at 380px.
 - Values loaded or typed are escaped (`esc`) before they go into HTML.
 - No emoji, no gradients, no decorative pictures, no "Overview" sections.

@@ -10,94 +10,152 @@
 <style>
 /* VOICE: engineering explainer, calm and exact; names from the code verbatim.
    IDEA: a debugger's step-through laid over a whiteboard flow.
-   PICTURE: the flow diagram with the live path lit, the trace list under it.
+   PICTURE: the flow diagram with right-angled links and the live path lit; the result as tiles above it.
    COLOUR and TYPE: neutral ground, one blue for the path, red/amber/green only for verdicts; Schibsted Grotesk + IBM Plex Mono.
-   LAYOUT: finding + TL;DR, scenario | diagram, breakdown bar, where in code. */
+   LAYOUT: finding + TL;DR, equal scenario tabs, inputs | result + diagram + steps, where in code. */
 :root {
 	color-scheme: light dark;
 	--bg: light-dark(#f5f6f8, #0f141b); --surface: light-dark(#fff, #171f29); --surface2: light-dark(#eef1f5, #1f2935);
 	--fg: light-dark(#18212c, #e5eaf0); --muted: light-dark(#5b6676, #97a2b2); --line: light-dark(#dce1e8, #2a3441);
-	--accent: light-dark(#1d5bb8, #72a5f0); --on-accent: light-dark(#fff, #0f141b);
+	--accent: light-dark(#1d5bb8, #72a5f0); --on-accent: light-dark(#fff, #0f141b); --accent-bg: light-dark(#e6eefa, #1c2a3e);
 	--bad: light-dark(#b42318, #ff8a80); --bad-bg: light-dark(#fdecea, #3a1d1d);
 	--good: light-dark(#146c2e, #7bd88f); --good-bg: light-dark(#e7f6ec, #17301f);
 	--warn: light-dark(#9a5b00, #f5c26b); --warn-bg: light-dark(#fff4e0, #3a2c12);
-	/* series colours: white text reads on all of them in both themes; one colour = one meaning */
+	/* series colours for bars: white text reads on all of them in both themes; one colour = one meaning */
 	--s1: #5f7391; --s2: #3d8a80; --s3: #3a6bb0; --s4: #a86f12; --s5: #c0443f;
 	--font: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
 	--mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+	--h: 40px; --r: 8px; /* one control height and one radius for every button, input, toggle */
 }
 :root[data-theme=light] { color-scheme: light; }
 :root[data-theme=dark] { color-scheme: dark; }
 * { box-sizing: border-box; min-width: 0; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 var(--font); overflow-x: clip; }
-.wrap { max-width: 1160px; margin: 0 auto; padding: 28px 16px 48px; display: grid; gap: 20px; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 28px 16px 48px; display: grid; gap: 16px; }
 a.back { color: var(--accent); text-decoration: none; font-size: 13px; }
-h1 { margin: 0; font-size: clamp(22px, 3vw, 30px); line-height: 1.15; text-wrap: balance; }
-h2 { margin: 0 0 10px; font-size: 16px; }
+h1 { margin: 4px 0 0; font-size: clamp(22px, 3vw, 30px); line-height: 1.15; text-wrap: balance; }
+h2 { margin: 0; font-size: 15px; }
 .sub { margin: 6px 0 0; color: var(--muted); }
-code, .num { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
-.muted { color: var(--muted); font-size: 13px; }
+code { font-family: var(--mono); font-size: 13px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.nowrap { white-space: nowrap; }
 
-.tldr { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-.tldr .card { border-left: 4px solid var(--line); }
-.tldr b { display: block; }
+.tldr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.tldr .card { border-left: 4px solid var(--line); padding: 12px 16px; }
+.tldr b { display: block; margin-bottom: 2px; }
 .tldr .good { border-left-color: var(--good); } .tldr .warn { border-left-color: var(--warn); } .tldr .bad { border-left-color: var(--bad); }
 
-button { font: inherit; font-size: 14px; color: var(--fg); background: var(--surface2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; min-height: 40px; cursor: pointer; }
+button { font: inherit; font-size: 14px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); height: var(--h); padding: 0 14px; cursor: pointer; }
 button:hover { border-color: var(--accent); }
-button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-input, select { font: inherit; font-size: 16px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-height: 40px; width: 100%; }
-input[type=checkbox] { width: 20px; min-height: 20px; }
-input[type=number], .inputs input { font-family: var(--mono); font-size: 15px; }
 
-.explore { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 12px; align-items: start; }
-.presets { display: flex; flex-wrap: wrap; gap: 6px; }
-.inputs label { display: grid; gap: 4px; margin-top: 10px; font-size: 14px; }
-.inputs small { color: var(--muted); font-size: 13px; }
-.big { font: 700 clamp(20px, 2.6vw, 26px)/1.2 var(--font); margin: 16px 0 6px; }
-.big.good { color: var(--good); } .big.bad { color: var(--bad); }
-table { border-collapse: collapse; width: 100%; }
-.metrics td { padding: 4px 0; border-bottom: 1px dashed var(--line); }
-.metrics td:last-child { text-align: right; font: 500 14px var(--mono); white-space: nowrap; }
+/* scenario tabs: equal width, one line each */
+.tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.tabs button { width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.tabs button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+.how { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.how li { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
+.how b, .steps b { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 600 12px var(--mono); background: var(--accent-bg); color: var(--accent); }
+/* form steps: one per INPUTS group */
+.steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.steps button { border: 0; border-radius: 0; display: flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
+.steps button + button { border-left: 1px solid var(--line); }
+.steps button[aria-selected=true] { background: var(--accent-bg); color: var(--accent); font-weight: 500; }
+.steps button[aria-selected=true] b { background: var(--accent); color: var(--on-accent); }
+.intro { margin: 6px 0 2px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.item { display: grid; gap: 4px; }
+.item small { font-size: 12px; line-height: 1.35; color: var(--muted); padding-left: 2px; }
+.item small:empty { display: none; }
+.item.idle .tgl, .item.idle .fld { opacity: .5; }
+.wiz { display: flex; gap: 8px; margin-top: 6px; }
+.wiz button { flex: 1; }
+.wiz .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.explore { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; }
+.form { display: grid; gap: 10px; }
+.grp { margin: 8px 0 0; font-size: 12px; font-weight: 500; color: var(--muted); }
+.grp:first-child { margin-top: 0; }
+.fld { display: grid; gap: 4px; }
+.fld .lbl { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
+.fld .lbl code { color: var(--fg); }
+select, .fld input { font: inherit; font-size: 16px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); height: var(--h); padding: 0 10px; width: 100%; }
+.fld input { font-family: var(--mono); font-size: 15px; }
+.tgl { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: var(--h); padding: 0 10px 0 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); font-size: 14px; cursor: pointer; }
+.tgl span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tgl input { appearance: none; flex: none; width: 36px; height: 20px; margin: 0; border-radius: 10px; background: var(--line); position: relative; cursor: pointer; transition: background .15s; }
+.tgl input::before { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); transition: transform .15s; }
+.tgl input:checked { background: var(--accent); }
+.tgl input:checked::before { transform: translateX(16px); }
+
+.main { display: grid; gap: 14px; }
+.status { display: grid; gap: 2px; border-left: 4px solid var(--line); border-radius: var(--r); padding: 10px 14px; background: var(--surface2); }
+.status.good { border-color: var(--good); background: var(--good-bg); }
+.status.warn { border-color: var(--warn); background: var(--warn-bg); }
+.status.bad { border-color: var(--bad); background: var(--bad-bg); }
+.big { font: 700 24px/1.2 var(--font); }
+.status.good .big { color: var(--good); } .status.warn .big { color: var(--warn); } .status.bad .big { color: var(--bad); }
+.msg { font: 13px/1.4 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 10px; }
+.tile { background: var(--surface2); border-radius: var(--r); padding: 8px 12px; }
+.tile span { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile b { display: block; font: 500 14px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; margin-top: 10px; }
+.chips span { font: 12px/26px var(--mono); height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.chips span.on { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+.bar { display: flex; height: 28px; border-radius: var(--r); overflow: hidden; background: var(--surface2); margin-top: 10px; }
+.bar span { display: flex; align-items: center; justify-content: center; color: #fff; font: 12px var(--mono); white-space: nowrap; overflow: hidden; border-right: 1px solid var(--surface); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); margin-top: 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
 
 .scroll { overflow-x: auto; }
-.fig { position: relative; height: 340px; min-width: 640px; margin: 0; }
+.fig { position: relative; height: 340px; min-width: 600px; margin: 0; }
 .fig svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .nd { cursor: pointer; }
 .nd rect { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; transition: fill .15s, stroke .15s; }
 .nd text { fill: var(--fg); font: 500 13px var(--font); }
 .nd.decision rect { fill: var(--surface2); }
 .nd.good rect { fill: var(--good-bg); stroke: var(--good); }
+.nd.warn rect { fill: var(--warn-bg); stroke: var(--warn); }
 .nd.bad rect { fill: var(--bad-bg); stroke: var(--bad); }
 .nd.on rect { stroke: var(--accent); stroke-width: 2.2; }
 .nd.cur rect { fill: var(--accent); stroke: var(--accent); }
 .nd.cur text { fill: var(--on-accent); }
-.ed path { fill: none; stroke: var(--muted); stroke-width: 1.3; opacity: .55; }
+.ed path { fill: none; stroke: var(--muted); stroke-width: 1.4; opacity: .5; }
 .ed.on path { stroke: var(--accent); stroke-width: 2.2; opacity: 1; }
-.ed text { fill: var(--muted); font: 12px var(--mono); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
-.ed.on text { fill: var(--accent); }
+.pill rect { fill: var(--surface); stroke: var(--line); }
+.pill text { fill: var(--muted); font: 12px var(--mono); }
+.ed.on .pill rect { stroke: var(--accent); }
+.ed.on .pill text { fill: var(--accent); }
 .ah { fill: var(--muted); } .ah.on { fill: var(--accent); }
-.stepper { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
-.trace { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; counter-reset: s; }
+
+.stepper { display: flex; align-items: center; gap: 8px; }
+.seg { display: flex; align-items: center; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.seg button { border: 0; border-radius: 0; width: var(--h); padding: 0; font-size: 16px; }
+.seg span { min-width: 104px; height: var(--h); text-align: center; font: 13px/var(--h) var(--mono); color: var(--muted); border-inline: 1px solid var(--line); }
+.stepper .all { margin-left: auto; }
+.trace { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; counter-reset: s; }
 .trace li { counter-increment: s; }
-.trace button { width: 100%; display: flex; gap: 10px; text-align: left; background: none; border: 0; min-height: 34px; color: var(--muted); }
-.trace button::before { content: counter(s); font: 12px/1.9 var(--mono); width: 1.6em; flex: none; }
+.trace button { width: 100%; height: auto; min-height: 36px; padding: 7px 10px; display: grid; grid-template-columns: 24px 190px minmax(0, 1fr); gap: 10px; align-items: baseline; text-align: left; border: 0; background: none; color: var(--muted); }
+.trace button::before { content: counter(s); font: 12px var(--mono); }
+.trace b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .trace li.on button { color: var(--fg); }
-.trace li.cur button { background: var(--accent); color: var(--on-accent); }
-.trace b { flex: none; min-width: 13em; }
+.trace li.cur button { background: var(--accent-bg); color: var(--fg); box-shadow: inset 3px 0 var(--accent); }
 
-.bar { display: flex; height: 30px; border-radius: 6px; overflow: hidden; background: var(--surface2); }
-.bar span { display: flex; align-items: center; justify-content: center; color: #fff; font: 12px var(--mono); white-space: nowrap; overflow: hidden; border-right: 1px solid var(--surface); }
-.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); margin-top: 8px; }
-.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.foot { display: grid; gap: 6px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }
+.foot h2 { color: var(--fg); font-size: 14px; margin-top: 8px; }
+.foot p { margin: 0; }
+.refs { border-collapse: collapse; width: 100%; }
+.refs td { padding: 5px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; }
+.refs td:first-child { width: 46%; padding-right: 16px; }
+.refs code { font-size: 12px; color: var(--fg); overflow-wrap: anywhere; }
 
-.foot { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
-.foot h2 { color: var(--fg); font-size: 14px; }
-.refs { margin: 0 0 8px; padding-left: 18px; }
-.foot p { margin: 0 0 4px; }
-@media (max-width: 860px) { .explore { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 960px) { .explore { grid-template-columns: minmax(0, 1fr); } .explore .main { order: -1; } .tldr, .how { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+	.trace button { grid-template-columns: 24px minmax(0, 1fr); }
+	.trace button span { grid-column: 2; }
+	.refs tr { display: grid; padding: 6px 0; border-bottom: 1px solid var(--line); }
+	.refs td { border: 0; padding: 0; width: auto !important; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -106,7 +164,7 @@ table { border-collapse: collapse; width: 100%; }
 	<header>
 		<!-- utils repo only: <a class="back" href="../">← MBP Utils</a> -->
 		<h1>A 5xx is retried with doubling backoff; any other error fails at once</h1>
-		<p class="sub">SAMPLE · <code>RetryingHttpClient.execute</code>. Pick a scenario, then step through the path.</p>
+		<p class="sub">SAMPLE · <code>RetryingHttpClient.execute</code></p>
 	</header>
 
 	<section class="tldr">
@@ -115,41 +173,43 @@ table { border-collapse: collapse; width: 100%; }
 		<div class="card bad"><b>Anything else</b>Thrown as <code>HttpError</code> on the first response.</div>
 	</section>
 
+	<!-- how to use: three short lines that fit one line each on a phone -->
+	<ol class="how">
+		<li><b>1</b><span>Pick a scenario or set the inputs</span></li>
+		<li><b>2</b><span>Read the result and its tiles</span></li>
+		<li><b>3</b><span>Step through: ← → or click a box</span></li>
+	</ol>
+
+	<nav class="tabs" id="presets" aria-label="Scenarios"></nav>
+
 	<section class="explore">
-		<div class="card">
-			<h2>Scenario</h2>
-			<div class="presets" id="presets"></div>
-			<div class="inputs" id="inputs"></div>
+		<div class="card form" id="inputs"></div>
+		<div class="card main">
 			<div id="result"></div>
-		</div>
-		<div class="card" id="flow">
 			<div class="scroll">
 				<figure class="fig" id="fig"><svg role="img" aria-label="Retry flow: send, check status, return on 2xx, wait and resend on 429 or 5xx until maxAttempts, throw otherwise"></svg></figure>
 			</div>
 			<div class="stepper">
-				<button type="button" id="prev">← Prev</button>
-				<button type="button" id="next">Next →</button>
-				<button type="button" id="all">Whole path</button>
-				<span class="muted" id="pos"></span>
+				<div class="seg">
+					<button type="button" id="prev" aria-label="Previous step">←</button>
+					<span id="pos" aria-live="polite"></span>
+					<button type="button" id="next" aria-label="Next step">→</button>
+				</div>
+				<button type="button" class="all" id="all">Whole path</button>
 			</div>
 			<ol class="trace" id="trace"></ol>
 		</div>
 	</section>
 
-	<section class="card">
-		<h2>Wait before each retry</h2>
-		<div class="bar" id="bar"></div>
-		<div class="legend" id="legend"></div>
-	</section>
-
 	<footer class="foot">
 		<h2>Where in code</h2>
-		<ul class="refs">
-			<li><code>http/RetryingHttpClient.java:42</code> <code>execute</code>: attempt loop and status check</li>
-			<li><code>http/RetryingHttpClient.java:71</code> <code>isRetryable</code>: 429 and 5xx</li>
-			<li><code>http/Backoff.java:15</code> <code>delayFor</code>: <code>baseDelayMs * 2^(attempt-1)</code></li>
-		</ul>
-		<p>Not covered: connection timeouts (thrown before a status exists).</p>
+		<table class="refs">
+			<tr><td><code>http/RetryingHttpClient.java:42</code></td><td><code>execute</code>: attempt loop and status check</td></tr>
+			<tr><td><code>http/RetryingHttpClient.java:71</code></td><td><code>isRetryable</code>: 429 and 5xx</td></tr>
+			<tr><td><code>http/Backoff.java:15</code></td><td><code>delayFor</code>: <code>baseDelayMs * 2^(attempt-1)</code></td></tr>
+		</table>
+		<h2>Not covered</h2>
+		<p>Connection timeouts (thrown before a status exists).</p>
 	</footer>
 </div>
 
@@ -157,33 +217,43 @@ table { border-collapse: collapse; width: 100%; }
 // Pure model of the code: no DOM here. scripts/check_page.py runs it in node and checks every preset's expect.
 var MODEL = (function () {
 	// SAMPLE: replace with the logic under explanation. Keep the code's names; cite file:line on each branch.
+	// INPUTS types: select (options), checkbox (rendered as a switch), text, number.
+	// group starts a form step (with intro: one line on what this step sets); hint sits right of the label;
+	// help: one line under the control saying what it changes; when(v) false dims it and shows idle (why it does not matter now).
 	var INPUTS = [
-		{ k: "codes", label: "Responses, one per attempt", type: "text", hint: "Comma separated; the last one repeats." },
-		{ k: "maxAttempts", label: "maxAttempts", type: "number", min: 1, max: 10 },
-		{ k: "baseDelayMs", label: "baseDelayMs", type: "number", min: 0, step: 50 }
+		{ k: "codes", group: "Responses", intro: "What the server answers, one status per attempt.", label: "status per attempt", hint: "last one repeats", type: "text",
+			help: "Comma separated, e.g. 503,503,200." },
+		{ k: "maxAttempts", group: "Config", intro: "Client settings from application.yml.", label: "maxAttempts", type: "number", help: "Attempts in total, the first one included." },
+		{ k: "baseDelayMs", label: "baseDelayMs", type: "number", help: "First wait; doubles after each retry." },
+		{ k: "retryOn429", label: "Retry on 429", type: "checkbox", help: "Treat 429 like a 5xx.",
+			when: function (v) { return /429/.test(String(v.codes)); }, idle: "Not used: no 429 in the responses." }
 	];
+	// tiles under the status; keep values short (a word or a number) so nothing wraps
 	var OUTPUTS = [
-		{ k: "outcome", label: "Outcome", big: true },
 		{ k: "attempts", label: "Attempts" },
-		{ k: "waitMs", label: "Total wait", unit: "ms" }
+		{ k: "waitMs", label: "Total wait, ms" },
+		{ k: "exception", label: "Thrown" }
 	];
+	// tab labels: two or three words, so every tab stays on one line
 	// expect: values taken from tests, the ticket or a manual trace of the code, never from this model
 	var PRESETS = [
-		{ id: "recover", label: "503, 503, 200", v: { codes: "503,503,200", maxAttempts: 3, baseDelayMs: 200 }, expect: { outcome: "Returned 200", attempts: 3, waitMs: 600 } },
-		{ id: "exhaust", label: "503 forever", v: { codes: "503", maxAttempts: 3, baseDelayMs: 200 }, expect: { outcome: "RetryExhausted", attempts: 3, waitMs: 600 } },
-		{ id: "client", label: "404", v: { codes: "404", maxAttempts: 3, baseDelayMs: 200 }, expect: { outcome: "HttpError 404", attempts: 1, waitMs: 0 } },
-		{ id: "ok", label: "200 first try", v: { codes: "200", maxAttempts: 3, baseDelayMs: 200 }, expect: { outcome: "Returned 200", attempts: 1, waitMs: 0 } }
+		{ id: "recover", label: "503, 503, 200", v: { codes: "503,503,200", maxAttempts: 3, baseDelayMs: 200, retryOn429: true }, expect: { outcome: "Returned 200", attempts: 3, waitMs: 600 } },
+		{ id: "exhaust", label: "503 forever", v: { codes: "503", maxAttempts: 3, baseDelayMs: 200, retryOn429: true }, expect: { outcome: "RetryExhausted", attempts: 3, waitMs: 600 } },
+		{ id: "client", label: "404", v: { codes: "404", maxAttempts: 3, baseDelayMs: 200, retryOn429: true }, expect: { outcome: "HttpError 404", attempts: 1, waitMs: 0 } },
+		{ id: "ok", label: "200 first try", v: { codes: "200", maxAttempts: 3, baseDelayMs: 200, retryOn429: true }, expect: { outcome: "Returned 200", attempts: 1, waitMs: 0 } }
 	];
-	// c, r: grid column and row; kind: step | decision | good | bad; "\n" breaks a label
+	// c, r: grid column and row. Links are straight when nodes share a row or column, otherwise vertical first, then across:
+	// place nodes so no link crosses a node or another link. kind: step | decision | good | warn | bad; "\n" breaks a label.
 	var NODES = [
-		{ id: "wait", c: 1, r: 0, label: "Sleep backoff", kind: "step" },
+		{ id: "fail", c: 1, r: 0, label: "Throw HttpError", kind: "bad" },
 		{ id: "send", c: 0, r: 1, label: "Send request", kind: "step" },
 		{ id: "status", c: 1, r: 1, label: "Status?", kind: "decision" },
-		{ id: "retry", c: 2, r: 1, label: "attempt <\nmaxAttempts?", kind: "decision" },
-		{ id: "giveup", c: 3, r: 1, label: "Throw\nRetryExhausted", kind: "bad" },
-		{ id: "done", c: 0, r: 2, label: "Return response", kind: "good" },
-		{ id: "fail", c: 2, r: 2, label: "Throw HttpError", kind: "bad" }
+		{ id: "done", c: 2, r: 1, label: "Return response", kind: "good" },
+		{ id: "wait", c: 0, r: 2, label: "Sleep backoff", kind: "step" },
+		{ id: "retry", c: 1, r: 2, label: "attempt <\nmaxAttempts?", kind: "decision" },
+		{ id: "giveup", c: 2, r: 2, label: "Throw\nRetryExhausted", kind: "bad" }
 	];
+	// label only the branches; the main path needs none
 	var EDGES = [
 		{ from: "send", to: "status" },
 		{ from: "status", to: "done", label: "2xx" },
@@ -199,7 +269,7 @@ var MODEL = (function () {
 		if (!codes.length) { codes = [200]; }
 		var max = Math.min(20, Math.max(1, Math.floor(+v.maxAttempts) || 1));
 		var base = Math.max(0, +v.baseDelayMs || 0);
-		var trace = [], waits = [], attempt = 1, outcome;
+		var trace = [], waits = [], attempt = 1, outcome, thrown = "none";
 		for (;;) {
 			var code = codes[Math.min(attempt - 1, codes.length - 1)];
 			trace.push({ n: "send", note: "attempt " + attempt });
@@ -209,7 +279,7 @@ var MODEL = (function () {
 				outcome = "Returned " + code;
 				break;
 			}
-			if (code === 429 || code >= 500) { // RetryingHttpClient.java:71
+			if ((code === 429 && v.retryOn429) || code >= 500) { // RetryingHttpClient.java:71
 				if (attempt < max) {
 					var d = base * Math.pow(2, attempt - 1); // Backoff.java:15
 					trace.push({ n: "retry", note: attempt + " < " + max });
@@ -220,18 +290,21 @@ var MODEL = (function () {
 				}
 				trace.push({ n: "retry", note: attempt + " = " + max });
 				trace.push({ n: "giveup", note: "after " + attempt + " attempts" });
-				outcome = "RetryExhausted";
+				outcome = thrown = "RetryExhausted";
 				break;
 			}
 			trace.push({ n: "fail", note: "HttpError(" + code + ")" }); // RetryingHttpClient.java:55
 			outcome = "HttpError " + code;
+			thrown = "HttpError";
 			break;
 		}
+		var waitMs = waits.reduce(function (a, b) { return a + b; }, 0);
 		return {
 			trace: trace,
 			verdict: outcome.indexOf("Returned") === 0 ? "good" : "bad",
-			out: { outcome: outcome, attempts: attempt, waitMs: waits.reduce(function (a, b) { return a + b; }, 0) },
-			parts: waits.map(function (d, i) { return { label: "after attempt " + (i + 1), value: d, color: "var(--s" + (i % 5 + 1) + ")" }; })
+			out: { outcome: outcome, detail: "codes " + codes.join(", "), attempts: attempt, waitMs: waitMs, exception: thrown },
+			// optional: flags [{name, on}] render as equal chips, parts [{label, value, color}] as a breakdown bar
+			parts: waits.map(function (d, i) { return { label: "wait after attempt " + (i + 1), value: d, color: "var(--s" + (i % 5 + 1) + ")" }; })
 		};
 	}
 
@@ -247,76 +320,103 @@ var MODEL = (function () {
 	let state = {}, preset = "", res = null, cur = 0;
 
 	const renderPresets = () => {
-		$("presets").innerHTML = M.PRESETS.map((p) => `<button type="button" data-p="${p.id}" aria-pressed="${p.id === preset}" class="${p.id === preset ? "on" : ""}">${esc(p.label)}</button>`).join("");
+		$("presets").innerHTML = M.PRESETS.map((p) => `<button type="button" data-p="${p.id}" title="${esc(p.label)}" aria-pressed="${p.id === preset}">${esc(p.label)}</button>`).join("");
 	};
 
+	const groups = [];
+	M.INPUTS.forEach((f) => {
+		if (f.group || !groups.length) { groups.push({ name: f.group || "", intro: f.intro || "", items: [] }); }
+		groups[groups.length - 1].items.push(f);
+	});
+	let step = 0;
+	const isIdle = (f) => typeof f.when === "function" && !f.when(state);
+	const field = (f) => {
+		const id = "in-" + f.k, v = state[f.k] ?? "", idle = isIdle(f);
+		let ctl;
+		if (f.type === "checkbox") {
+			ctl = `<label class="tgl" for="${id}"><span>${esc(f.label)}</span><input type="checkbox" role="switch" id="${id}" data-k="${f.k}"${v ? " checked" : ""}></label>`;
+		} else {
+			const inp = f.type === "select"
+				? `<select id="${id}" data-k="${f.k}">${f.options.map((o) => `<option${String(o) === String(v) ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`
+				: `<input id="${id}" data-k="${f.k}" type="${f.type === "number" ? "number" : "text"}" value="${esc(v)}">`;
+			ctl = `<label class="fld" for="${id}"><span class="lbl"><code>${esc(f.label)}</code>${f.hint ? `<span>${esc(f.hint)}</span>` : ""}</span>${inp}</label>`;
+		}
+		return `<div class="item${idle ? " idle" : ""}" id="it-${f.k}">${ctl}<small>${esc(idle ? f.idle : f.help || "")}</small></div>`;
+	};
+	// one group: a plain form; several: numbered steps with Back/Next
 	const renderInputs = () => {
-		$("inputs").innerHTML = M.INPUTS.map((f) => {
-			const id = "in-" + f.k, v = state[f.k] ?? "";
-			let ctl;
-			if (f.type === "select") {
-				ctl = `<select id="${id}" data-k="${f.k}">${f.options.map((o) => `<option${String(o) === String(v) ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
-			} else if (f.type === "checkbox") {
-				ctl = `<input type="checkbox" id="${id}" data-k="${f.k}"${v ? " checked" : ""}>`;
-			} else {
-				const lim = ["min", "max", "step"].filter((a) => f[a] != null).map((a) => ` ${a}="${f[a]}"`).join("");
-				ctl = `<input id="${id}" data-k="${f.k}" type="${f.type || "text"}" value="${esc(v)}"${lim}>`;
-			}
-			return `<label for="${id}">${esc(f.label)}${ctl}</label>${f.hint ? `<small>${esc(f.hint)}</small>` : ""}`;
-		}).join("");
+		const g = groups[step], many = groups.length > 1;
+		const head = many ? `<div class="steps" role="tablist">${groups.map((x, i) => `<button type="button" role="tab" data-s="${i}" aria-selected="${i === step}"><b>${i + 1}</b>${esc(x.name)}</button>`).join("")}</div>` : "";
+		const nav = many ? `<div class="wiz">${step > 0 ? `<button type="button" data-s="${step - 1}">← ${esc(groups[step - 1].name)}</button>` : ""}${step < groups.length - 1 ? `<button type="button" class="primary" data-s="${step + 1}">Next: ${esc(groups[step + 1].name)} →</button>` : ""}</div>` : "";
+		$("inputs").innerHTML = head + (g.intro ? `<p class="intro">${esc(g.intro)}</p>` : "") + g.items.map(field).join("") + nav;
+	};
+	const refreshIdle = () => {
+		M.INPUTS.forEach((f) => {
+			const el = $("it-" + f.k);
+			if (!el || typeof f.when !== "function") { return; }
+			const idle = isIdle(f);
+			el.classList.toggle("idle", idle);
+			el.querySelector("small").textContent = idle ? f.idle : f.help || "";
+		});
 	};
 
 	const renderResult = () => {
-		const big = M.OUTPUTS.filter((o) => o.big), rest = M.OUTPUTS.filter((o) => !o.big);
-		$("result").innerHTML = big.map((o) => `<div class="big ${res.verdict || ""}">${esc(fmt(res.out[o.k]))}</div>`).join("")
-			+ `<table class="metrics">${rest.map((o) => `<tr><td>${esc(o.label)}</td><td>${esc(fmt(res.out[o.k]))}${o.unit ? " " + esc(o.unit) : ""}</td></tr>`).join("")}</table>`;
+		const o = res.out, parts = res.parts || [], total = parts.reduce((a, p) => a + p.value, 0);
+		$("result").innerHTML = `<div class="status ${res.verdict || ""}"><div class="big">${esc(o.outcome)}</div>${o.detail ? `<div class="msg">${esc(o.detail)}</div>` : ""}</div>`
+			+ `<div class="tiles">${M.OUTPUTS.map((x) => `<div class="tile"><span>${esc(x.label)}</span><b>${esc(fmt(o[x.k]))}</b></div>`).join("")}</div>`
+			+ (res.flags ? `<div class="chips">${res.flags.map((f) => `<span class="${f.on ? "on" : ""}">${f.on ? "✓ " : ""}${esc(f.name)}</span>`).join("")}</div>` : "")
+			+ (total ? `<div class="bar">${parts.map((p) => `<span style="width:${p.value / total * 100}%;background:${p.color}" title="${esc(p.label)}">${esc(fmt(p.value))}</span>`).join("")}</div>`
+				+ `<div class="legend">${parts.map((p) => `<span><i style="background:${p.color}"></i>${esc(p.label)}</span>`).join("")}</div>` : "");
 	};
 
-	const nodeLabel = (id) => (M.NODES.find((n) => n.id === id) || { label: id }).label.replace("\n", " ");
+	const nodeLabel = (id) => (M.NODES.find((n) => n.id === id) || { label: id }).label.replace(/\n/g, " ");
 
 	const renderTrace = () => {
 		$("trace").innerHTML = res.trace.map((s, i) => `<li class="${i === cur ? "cur" : i < cur ? "on" : ""}"><button type="button" data-i="${i}"><b>${esc(nodeLabel(s.n))}</b><span>${esc(s.note || "")}</span></button></li>`).join("");
-		$("pos").textContent = `step ${cur + 1} of ${res.trace.length}`;
+		$("pos").textContent = `step ${cur + 1} / ${res.trace.length}`;
 	};
 
 	const svg = $("fig").querySelector("svg");
-	const clip = (a, b, hw, hh) => {
-		const dx = b.x - a.x, dy = b.y - a.y;
-		const t = Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
-		return { x: a.x + dx * t, y: a.y + dy * t };
-	};
 	const draw = () => {
-		if (!res || !M.NODES) { return; }
+		if (!res) { return; }
 		const W = svg.clientWidth, H = svg.clientHeight;
 		const cols = Math.max(...M.NODES.map((n) => n.c)) + 1, rows = Math.max(...M.NODES.map((n) => n.r)) + 1;
-		const cw = W / cols, rh = H / rows, bw = Math.min(cw - 60, 160), bh = Math.min(rh - 34, 50);
+		const cw = W / cols, rh = H / rows, bw = Math.min(cw - 36, 150), bh = 52, hw = bw / 2, hh = bh / 2, gap = 3, rad = 8;
 		const pos = {};
 		M.NODES.forEach((n) => { pos[n.id] = { x: cw * (n.c + 0.5), y: rh * (n.r + 0.5) }; });
+		// straight when aligned, else vertical first, then across, with a rounded corner
+		const route = (a, b) => {
+			if (Math.abs(a.y - b.y) < 1) {
+				const s = Math.sign(b.x - a.x), x1 = a.x + s * hw, x2 = b.x - s * (hw + gap);
+				return { d: `M${x1},${a.y}H${x2}`, lx: (x1 + x2) / 2, ly: a.y };
+			}
+			const sy = Math.sign(b.y - a.y), y1 = a.y + sy * hh;
+			if (Math.abs(a.x - b.x) < 1) {
+				const y2 = b.y - sy * (hh + gap);
+				return { d: `M${a.x},${y1}V${y2}`, lx: a.x, ly: (y1 + y2) / 2 };
+			}
+			const sx = Math.sign(b.x - a.x), x2 = b.x - sx * (hw + gap);
+			return { d: `M${a.x},${y1}V${b.y - sy * rad}Q${a.x},${b.y} ${a.x + sx * rad},${b.y}H${x2}`, lx: a.x, ly: (y1 + b.y) / 2 };
+		};
 		const seen = res.trace.slice(0, cur + 1);
 		const onN = new Set(seen.map((s) => s.n));
 		const onE = new Set(seen.slice(1).map((s, i) => seen[i].n + ">" + s.n));
 		const marker = (id, cls) => `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="${cls}" d="M0,0L10,5L0,10z"/></marker>`;
 		const edges = M.EDGES.map((e) => {
-			const a = pos[e.from], b = pos[e.to], on = onE.has(e.from + ">" + e.to);
-			const p1 = clip(a, b, bw / 2, bh / 2), p2 = clip(b, a, bw / 2 + 3, bh / 2 + 3);
-			const lbl = e.label ? `<text x="${(p1.x + p2.x) / 2}" y="${(p1.y + p2.y) / 2 - 5}" text-anchor="middle">${esc(e.label)}</text>` : "";
-			return `<g class="ed${on ? " on" : ""}"><path d="M${p1.x},${p1.y}L${p2.x},${p2.y}" marker-end="url(#${on ? "ar-on" : "ar"})"/>${lbl}</g>`;
+			const r = route(pos[e.from], pos[e.to]), on = onE.has(e.from + ">" + e.to);
+			const pw = e.label ? e.label.length * 7.3 + 16 : 0;
+			const pill = e.label ? `<g class="pill"><rect x="${r.lx - pw / 2}" y="${r.ly - 10}" width="${pw}" height="20" rx="10"/><text x="${r.lx}" y="${r.ly + 4}" text-anchor="middle">${esc(e.label)}</text></g>` : "";
+			return `<g class="ed${on ? " on" : ""}"><path d="${r.d}" marker-end="url(#${on ? "ar-on" : "ar"})"/>${pill}</g>`;
 		}).join("");
 		const nodes = M.NODES.map((n) => {
 			const p = pos[n.id], lines = n.label.split("\n"), cls = n.id === res.trace[cur].n ? " on cur" : onN.has(n.id) ? " on" : "";
 			const text = lines.map((l, i) => `<tspan x="${p.x}" y="${p.y + (i - (lines.length - 1) / 2) * 16 + 4.5}">${esc(l)}</tspan>`).join("");
-			return `<g class="nd ${n.kind}${cls}" data-n="${n.id}"><rect x="${p.x - bw / 2}" y="${p.y - bh / 2}" width="${bw}" height="${bh}" rx="${n.kind === "decision" ? bh / 2 : 6}"/><text text-anchor="middle">${text}</text></g>`;
+			return `<g class="nd ${n.kind}${cls}" data-n="${n.id}"><rect x="${p.x - hw}" y="${p.y - hh}" width="${bw}" height="${bh}" rx="${n.kind === "decision" ? hh : 8}"/><text text-anchor="middle">${text}</text></g>`;
 		}).join("");
 		svg.innerHTML = `<defs>${marker("ar", "ah")}${marker("ar-on", "ah on")}</defs>${edges}${nodes}`;
 	};
 	const ro = new ResizeObserver(draw);
 	ro.observe(svg);
-
-	const renderBar = () => {
-		const parts = res.parts || [], total = parts.reduce((a, p) => a + p.value, 0);
-		$("bar").innerHTML = total ? parts.map((p) => `<span style="width:${p.value / total * 100}%;background:${p.color}" title="${esc(p.label)}">${esc(fmt(p.value))}</span>`).join("") : "";
-		$("legend").innerHTML = total ? parts.map((p) => `<span><i style="background:${p.color}"></i>${esc(p.label)}</span>`).join("") : "<span>No wait in this scenario.</span>";
-	};
 
 	const setStep = (i) => {
 		cur = Math.max(0, Math.min(res.trace.length - 1, i));
@@ -325,10 +425,8 @@ var MODEL = (function () {
 	};
 	const calc = () => {
 		res = M.run(state);
-		cur = res.trace.length - 1;
 		renderResult();
-		renderBar();
-		setStep(cur);
+		setStep(res.trace.length - 1);
 	};
 	const load = (id) => {
 		const p = M.PRESETS.find((x) => x.id === id);
@@ -346,7 +444,12 @@ var MODEL = (function () {
 		state[k] = e.target.type === "checkbox" ? e.target.checked : e.target.type === "number" ? +e.target.value : e.target.value;
 		preset = "";
 		renderPresets();
+		refreshIdle();
 		calc();
+	});
+	$("inputs").addEventListener("click", (e) => {
+		const b = e.target.closest("[data-s]");
+		if (b) { step = +b.dataset.s; renderInputs(); }
 	});
 	$("trace").addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b) { setStep(+b.dataset.i); } });
 	svg.addEventListener("click", (e) => {
