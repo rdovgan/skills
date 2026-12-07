@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HTTP retry policy</title>
+<meta name="claude:search" content="Interactive explainer of an HTTP client retry policy. Pick a scenario or type response codes, then step through a flow diagram that lights the branch taken, with the backoff wait per attempt and the final outcome.">
+<!-- utils repo only: <link rel="icon" href="../assets/favicon.ico" sizes="any"> -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE: engineering explainer, calm and exact; names from the code verbatim.
+   IDEA: a debugger's step-through laid over a whiteboard flow.
+   PICTURE: the flow diagram with the live path lit, the trace list under it.
+   COLOUR and TYPE: neutral ground, one blue for the path, red/amber/green only for verdicts; Schibsted Grotesk + IBM Plex Mono.
+   LAYOUT: finding + TL;DR, scenario | diagram, breakdown bar, where in code. */
+:root {
+	color-scheme: light dark;
+	--bg: light-dark(#f5f6f8, #0f141b); --surface: light-dark(#fff, #171f29); --surface2: light-dark(#eef1f5, #1f2935);
+	--fg: light-dark(#18212c, #e5eaf0); --muted: light-dark(#5b6676, #97a2b2); --line: light-dark(#dce1e8, #2a3441);
+	--accent: light-dark(#1d5bb8, #72a5f0); --on-accent: light-dark(#fff, #0f141b);
+	--bad: light-dark(#b42318, #ff8a80); --bad-bg: light-dark(#fdecea, #3a1d1d);
+	--good: light-dark(#146c2e, #7bd88f); --good-bg: light-dark(#e7f6ec, #17301f);
+	--warn: light-dark(#9a5b00, #f5c26b); --warn-bg: light-dark(#fff4e0, #3a2c12);
+	/* series colours: white text reads on all of them in both themes; one colour = one meaning */
+	--s1: #5f7391; --s2: #3d8a80; --s3: #3a6bb0; --s4: #a86f12; --s5: #c0443f;
+	--font: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
+	--mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 var(--font); overflow-x: clip; }
+.wrap { max-width: 1160px; margin: 0 auto; padding: 28px 16px 48px; display: grid; gap: 20px; }
+a.back { color: var(--accent); text-decoration: none; font-size: 13px; }
+h1 { margin: 0; font-size: clamp(22px, 3vw, 30px); line-height: 1.15; text-wrap: balance; }
+h2 { margin: 0 0 10px; font-size: 16px; }
+.sub { margin: 6px 0 0; color: var(--muted); }
+code, .num { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.muted { color: var(--muted); font-size: 13px; }
+
+.tldr { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.tldr .card { border-left: 4px solid var(--line); }
+.tldr b { display: block; }
+.tldr .good { border-left-color: var(--good); } .tldr .warn { border-left-color: var(--warn); } .tldr .bad { border-left-color: var(--bad); }
+
+button { font: inherit; font-size: 14px; color: var(--fg); background: var(--surface2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; min-height: 40px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input, select { font: inherit; font-size: 16px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-height: 40px; width: 100%; }
+input[type=checkbox] { width: 20px; min-height: 20px; }
+input[type=number], .inputs input { font-family: var(--mono); font-size: 15px; }
+
+.explore { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.inputs label { display: grid; gap: 4px; margin-top: 10px; font-size: 14px; }
+.inputs small { color: var(--muted); font-size: 13px; }
+.big { font: 700 clamp(20px, 2.6vw, 26px)/1.2 var(--font); margin: 16px 0 6px; }
+.big.good { color: var(--good); } .big.bad { color: var(--bad); }
+table { border-collapse: collapse; width: 100%; }
+.metrics td { padding: 4px 0; border-bottom: 1px dashed var(--line); }
+.metrics td:last-child { text-align: right; font: 500 14px var(--mono); white-space: nowrap; }
+
+.scroll { overflow-x: auto; }
+.fig { position: relative; height: 340px; min-width: 640px; margin: 0; }
+.fig svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nd { cursor: pointer; }
+.nd rect { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; transition: fill .15s, stroke .15s; }
+.nd text { fill: var(--fg); font: 500 13px var(--font); }
+.nd.decision rect { fill: var(--surface2); }
+.nd.good rect { fill: var(--good-bg); stroke: var(--good); }
+.nd.bad rect { fill: var(--bad-bg); stroke: var(--bad); }
+.nd.on rect { stroke: var(--accent); stroke-width: 2.2; }
+.nd.cur rect { fill: var(--accent); stroke: var(--accent); }
+.nd.cur text { fill: var(--on-accent); }
+.ed path { fill: none; stroke: var(--muted); stroke-width: 1.3; opacity: .55; }
+.ed.on path { stroke: var(--accent); stroke-width: 2.2; opacity: 1; }
+.ed text { fill: var(--muted); font: 12px var(--mono); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.ed.on text { fill: var(--accent); }
+.ah { fill: var(--muted); } .ah.on { fill: var(--accent); }
+.stepper { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.trace { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; counter-reset: s; }
+.trace li { counter-increment: s; }
+.trace button { width: 100%; display: flex; gap: 10px; text-align: left; background: none; border: 0; min-height: 34px; color: var(--muted); }
+.trace button::before { content: counter(s); font: 12px/1.9 var(--mono); width: 1.6em; flex: none; }
+.trace li.on button { color: var(--fg); }
+.trace li.cur button { background: var(--accent); color: var(--on-accent); }
+.trace b { flex: none; min-width: 13em; }
+
+.bar { display: flex; height: 30px; border-radius: 6px; overflow: hidden; background: var(--surface2); }
+.bar span { display: flex; align-items: center; justify-content: center; color: #fff; font: 12px var(--mono); white-space: nowrap; overflow: hidden; border-right: 1px solid var(--surface); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); margin-top: 8px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+
+.foot { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
+.foot h2 { color: var(--fg); font-size: 14px; }
+.refs { margin: 0 0 8px; padding-left: 18px; }
+.foot p { margin: 0 0 4px; }
+@media (max-width: 860px) { .explore { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+	<header>
+		<!-- utils repo only: <a class="back" href="../">← MBP Utils</a> -->
+		<h1>A 5xx is retried with doubling backoff; any other error fails at once</h1>
+		<p class="sub">SAMPLE · <code>RetryingHttpClient.execute</code>. Pick a scenario, then step through the path.</p>
+	</header>
+
+	<section class="tldr">
+		<div class="card good"><b>2xx</b>Returned as is, no retry.</div>
+		<div class="card warn"><b>429 and 5xx</b>Retried while <code>attempt &lt; maxAttempts</code>; the wait doubles each time.</div>
+		<div class="card bad"><b>Anything else</b>Thrown as <code>HttpError</code> on the first response.</div>
+	</section>
+
+	<section class="explore">
+		<div class="card">
+			<h2>Scenario</h2>
+			<div class="presets" id="presets"></div>
+			<div class="inputs" id="inputs"></div>
+			<div id="result"></div>
+		</div>
+		<div class="card" id="flow">
+			<div class="scroll">
+				<figure class="fig" id="fig"><svg role="img" aria-label="Retry flow: send, check status, return on 2xx, wait and resend on 429 or 5xx until maxAttempts, throw otherwise"></svg></figure>
+			</div>
+			<div class="stepper">
+				<button type="button" id="prev">← Prev</button>
+				<button type="button" id="next">Next →</button>
+				<button type="button" id="all">Whole path</button>
+				<span class="muted" id="pos"></span>
+			</div>
+			<ol class="trace" id="trace"></ol>
+		</div>
+	</section>
+
+	<section class="card">
+		<h2>Wait before each retry</h2>
+		<div class="bar" id="bar"></div>
+		<div class="legend" id="legend"></div>
+	</section>
+
+	<footer class="foot">
+		<h2>Where in code</h2>
+		<ul class="refs">
+			<li><code>http/RetryingHttpClient.java:42</code> <code>execute</code>: attempt loop and status check</li>
+			<li><code>http/RetryingHttpClient.java:71</code> <code>isRetryable</code>: 429 and 5xx</li>
+			<li><code>http/Backoff.java:15</code> <code>delayFor</code>: <code>baseDelayMs * 2^(attempt-1)</code></li>
+		</ul>
+		<p>Not covered: connection timeouts (thrown before a status exists).</p>
+	</footer>
+</div>
+
+<script id="model">
+// Pure model of the code: no DOM here. scripts/check_page.py runs it in node and checks every preset's expect.
+var MODEL = (function () {
+	// SAMPLE: replace with the logic under explanation. Keep the code's names; cite file:line on each branch.
+	var INPUTS = [
+		{ k: "codes", label: "Responses, one per attempt", type: "text", hint: "Comma separated; the last one repeats." },
+		{ k: "maxAttempts", label: "maxAttempts", type: "number", min: 1, max: 10 },
+		{ k: "baseDelayMs", label: "baseDelayMs", type: "number", min: 0, step: 50 }
+	];
+	var OUTPUTS = [
+		{ k: "outcome", label: "Outcome", big: true },
+		{ k: "attempts", label: "Attempts" },
+		{ k: "waitMs", label: "Total wait", unit: "ms" }
+	];
+	// expect: values taken from tests, the ticket or a manual trace of the code, never from this model
+	var PRESETS = [
+		{ id: "recover", label: "503, 503, 200", v: { codes: "503,503,200", maxAttempts: 3, baseDelayMs: 200 }, expect: { outcome: "Returned 200", attempts: 3, waitMs: 600 } },
+		{ id: "exhaust", label: "503 forever", v: { codes: "503", maxAttempts: 3, baseDelayMs: 200 }, expect: { outcome: "RetryExhausted", attempts: 3, waitMs: 600 } },
+		{ id: "client", label: "404", v: { codes: "404", maxAttempts: 3, baseDelayMs: 200 }, expect: { outcome: "HttpError 404", attempts: 1, waitMs: 0 } },
+		{ id: "ok", label: "200 first try", v: { codes: "200", maxAttempts: 3, baseDelayMs: 200 }, expect: { outcome: "Returned 200", attempts: 1, waitMs: 0 } }
+	];
+	// c, r: grid column and row; kind: step | decision | good | bad; "\n" breaks a label
+	var NODES = [
+		{ id: "wait", c: 1, r: 0, label: "Sleep backoff", kind: "step" },
+		{ id: "send", c: 0, r: 1, label: "Send request", kind: "step" },
+		{ id: "status", c: 1, r: 1, label: "Status?", kind: "decision" },
+		{ id: "retry", c: 2, r: 1, label: "attempt <\nmaxAttempts?", kind: "decision" },
+		{ id: "giveup", c: 3, r: 1, label: "Throw\nRetryExhausted", kind: "bad" },
+		{ id: "done", c: 0, r: 2, label: "Return response", kind: "good" },
+		{ id: "fail", c: 2, r: 2, label: "Throw HttpError", kind: "bad" }
+	];
+	var EDGES = [
+		{ from: "send", to: "status" },
+		{ from: "status", to: "done", label: "2xx" },
+		{ from: "status", to: "retry", label: "429/5xx" },
+		{ from: "status", to: "fail", label: "other" },
+		{ from: "retry", to: "wait", label: "yes" },
+		{ from: "retry", to: "giveup", label: "no" },
+		{ from: "wait", to: "send", label: "attempt+1" }
+	];
+
+	function run(v) {
+		var codes = String(v.codes).split(",").map(function (s) { return parseInt(s, 10); }).filter(isFinite);
+		if (!codes.length) { codes = [200]; }
+		var max = Math.min(20, Math.max(1, Math.floor(+v.maxAttempts) || 1));
+		var base = Math.max(0, +v.baseDelayMs || 0);
+		var trace = [], waits = [], attempt = 1, outcome;
+		for (;;) {
+			var code = codes[Math.min(attempt - 1, codes.length - 1)];
+			trace.push({ n: "send", note: "attempt " + attempt });
+			trace.push({ n: "status", note: "got " + code });
+			if (code >= 200 && code < 300) { // RetryingHttpClient.java:48
+				trace.push({ n: "done", note: "return the response" });
+				outcome = "Returned " + code;
+				break;
+			}
+			if (code === 429 || code >= 500) { // RetryingHttpClient.java:71
+				if (attempt < max) {
+					var d = base * Math.pow(2, attempt - 1); // Backoff.java:15
+					trace.push({ n: "retry", note: attempt + " < " + max });
+					trace.push({ n: "wait", note: "sleep " + d + " ms" });
+					waits.push(d);
+					attempt++;
+					continue;
+				}
+				trace.push({ n: "retry", note: attempt + " = " + max });
+				trace.push({ n: "giveup", note: "after " + attempt + " attempts" });
+				outcome = "RetryExhausted";
+				break;
+			}
+			trace.push({ n: "fail", note: "HttpError(" + code + ")" }); // RetryingHttpClient.java:55
+			outcome = "HttpError " + code;
+			break;
+		}
+		return {
+			trace: trace,
+			verdict: outcome.indexOf("Returned") === 0 ? "good" : "bad",
+			out: { outcome: outcome, attempts: attempt, waitMs: waits.reduce(function (a, b) { return a + b; }, 0) },
+			parts: waits.map(function (d, i) { return { label: "after attempt " + (i + 1), value: d, color: "var(--s" + (i % 5 + 1) + ")" }; })
+		};
+	}
+
+	return { INPUTS: INPUTS, OUTPUTS: OUTPUTS, PRESETS: PRESETS, NODES: NODES, EDGES: EDGES, run: run };
+})();
+</script>
+<script>
+{
+	const M = MODEL;
+	const $ = (id) => document.getElementById(id);
+	const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+	const fmt = (v) => typeof v === "number" ? (Math.round(v * 100) / 100).toLocaleString("en-US") : String(v);
+	let state = {}, preset = "", res = null, cur = 0;
+
+	const renderPresets = () => {
+		$("presets").innerHTML = M.PRESETS.map((p) => `<button type="button" data-p="${p.id}" aria-pressed="${p.id === preset}" class="${p.id === preset ? "on" : ""}">${esc(p.label)}</button>`).join("");
+	};
+
+	const renderInputs = () => {
+		$("inputs").innerHTML = M.INPUTS.map((f) => {
+			const id = "in-" + f.k, v = state[f.k] ?? "";
+			let ctl;
+			if (f.type === "select") {
+				ctl = `<select id="${id}" data-k="${f.k}">${f.options.map((o) => `<option${String(o) === String(v) ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+			} else if (f.type === "checkbox") {
+				ctl = `<input type="checkbox" id="${id}" data-k="${f.k}"${v ? " checked" : ""}>`;
+			} else {
+				const lim = ["min", "max", "step"].filter((a) => f[a] != null).map((a) => ` ${a}="${f[a]}"`).join("");
+				ctl = `<input id="${id}" data-k="${f.k}" type="${f.type || "text"}" value="${esc(v)}"${lim}>`;
+			}
+			return `<label for="${id}">${esc(f.label)}${ctl}</label>${f.hint ? `<small>${esc(f.hint)}</small>` : ""}`;
+		}).join("");
+	};
+
+	const renderResult = () => {
+		const big = M.OUTPUTS.filter((o) => o.big), rest = M.OUTPUTS.filter((o) => !o.big);
+		$("result").innerHTML = big.map((o) => `<div class="big ${res.verdict || ""}">${esc(fmt(res.out[o.k]))}</div>`).join("")
+			+ `<table class="metrics">${rest.map((o) => `<tr><td>${esc(o.label)}</td><td>${esc(fmt(res.out[o.k]))}${o.unit ? " " + esc(o.unit) : ""}</td></tr>`).join("")}</table>`;
+	};
+
+	const nodeLabel = (id) => (M.NODES.find((n) => n.id === id) || { label: id }).label.replace("\n", " ");
+
+	const renderTrace = () => {
+		$("trace").innerHTML = res.trace.map((s, i) => `<li class="${i === cur ? "cur" : i < cur ? "on" : ""}"><button type="button" data-i="${i}"><b>${esc(nodeLabel(s.n))}</b><span>${esc(s.note || "")}</span></button></li>`).join("");
+		$("pos").textContent = `step ${cur + 1} of ${res.trace.length}`;
+	};
+
+	const svg = $("fig").querySelector("svg");
+	const clip = (a, b, hw, hh) => {
+		const dx = b.x - a.x, dy = b.y - a.y;
+		const t = Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
+		return { x: a.x + dx * t, y: a.y + dy * t };
+	};
+	const draw = () => {
+		if (!res || !M.NODES) { return; }
+		const W = svg.clientWidth, H = svg.clientHeight;
+		const cols = Math.max(...M.NODES.map((n) => n.c)) + 1, rows = Math.max(...M.NODES.map((n) => n.r)) + 1;
+		const cw = W / cols, rh = H / rows, bw = Math.min(cw - 60, 160), bh = Math.min(rh - 34, 50);
+		const pos = {};
+		M.NODES.forEach((n) => { pos[n.id] = { x: cw * (n.c + 0.5), y: rh * (n.r + 0.5) }; });
+		const seen = res.trace.slice(0, cur + 1);
+		const onN = new Set(seen.map((s) => s.n));
+		const onE = new Set(seen.slice(1).map((s, i) => seen[i].n + ">" + s.n));
+		const marker = (id, cls) => `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="${cls}" d="M0,0L10,5L0,10z"/></marker>`;
+		const edges = M.EDGES.map((e) => {
+			const a = pos[e.from], b = pos[e.to], on = onE.has(e.from + ">" + e.to);
+			const p1 = clip(a, b, bw / 2, bh / 2), p2 = clip(b, a, bw / 2 + 3, bh / 2 + 3);
+			const lbl = e.label ? `<text x="${(p1.x + p2.x) / 2}" y="${(p1.y + p2.y) / 2 - 5}" text-anchor="middle">${esc(e.label)}</text>` : "";
+			return `<g class="ed${on ? " on" : ""}"><path d="M${p1.x},${p1.y}L${p2.x},${p2.y}" marker-end="url(#${on ? "ar-on" : "ar"})"/>${lbl}</g>`;
+		}).join("");
+		const nodes = M.NODES.map((n) => {
+			const p = pos[n.id], lines = n.label.split("\n"), cls = n.id === res.trace[cur].n ? " on cur" : onN.has(n.id) ? " on" : "";
+			const text = lines.map((l, i) => `<tspan x="${p.x}" y="${p.y + (i - (lines.length - 1) / 2) * 16 + 4.5}">${esc(l)}</tspan>`).join("");
+			return `<g class="nd ${n.kind}${cls}" data-n="${n.id}"><rect x="${p.x - bw / 2}" y="${p.y - bh / 2}" width="${bw}" height="${bh}" rx="${n.kind === "decision" ? bh / 2 : 6}"/><text text-anchor="middle">${text}</text></g>`;
+		}).join("");
+		svg.innerHTML = `<defs>${marker("ar", "ah")}${marker("ar-on", "ah on")}</defs>${edges}${nodes}`;
+	};
+	const ro = new ResizeObserver(draw);
+	ro.observe(svg);
+
+	const renderBar = () => {
+		const parts = res.parts || [], total = parts.reduce((a, p) => a + p.value, 0);
+		$("bar").innerHTML = total ? parts.map((p) => `<span style="width:${p.value / total * 100}%;background:${p.color}" title="${esc(p.label)}">${esc(fmt(p.value))}</span>`).join("") : "";
+		$("legend").innerHTML = total ? parts.map((p) => `<span><i style="background:${p.color}"></i>${esc(p.label)}</span>`).join("") : "<span>No wait in this scenario.</span>";
+	};
+
+	const setStep = (i) => {
+		cur = Math.max(0, Math.min(res.trace.length - 1, i));
+		renderTrace();
+		draw();
+	};
+	const calc = () => {
+		res = M.run(state);
+		cur = res.trace.length - 1;
+		renderResult();
+		renderBar();
+		setStep(cur);
+	};
+	const load = (id) => {
+		const p = M.PRESETS.find((x) => x.id === id);
+		preset = id;
+		state = Object.assign({}, p.v);
+		renderPresets();
+		renderInputs();
+		calc();
+	};
+
+	$("presets").addEventListener("click", (e) => { const b = e.target.closest("[data-p]"); if (b) { load(b.dataset.p); } });
+	$("inputs").addEventListener("input", (e) => {
+		const k = e.target.dataset.k;
+		if (!k) { return; }
+		state[k] = e.target.type === "checkbox" ? e.target.checked : e.target.type === "number" ? +e.target.value : e.target.value;
+		preset = "";
+		renderPresets();
+		calc();
+	});
+	$("trace").addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b) { setStep(+b.dataset.i); } });
+	svg.addEventListener("click", (e) => {
+		const g = e.target.closest("[data-n]");
+		const i = g ? res.trace.findIndex((s) => s.n === g.dataset.n) : -1;
+		if (i >= 0) { setStep(i); }
+	});
+	$("prev").addEventListener("click", () => setStep(cur - 1));
+	$("next").addEventListener("click", () => setStep(cur + 1));
+	$("all").addEventListener("click", () => setStep(res.trace.length - 1));
+	document.addEventListener("keydown", (e) => {
+		if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) { return; }
+		if (e.key === "ArrowLeft") { setStep(cur - 1); }
+		if (e.key === "ArrowRight") { setStep(cur + 1); }
+	});
+
+	load(M.PRESETS[0].id);
+}
+</script>
+</body>
+</html>

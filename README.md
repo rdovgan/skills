@@ -76,6 +76,12 @@ Reviews and improves iOS, macOS, and cross-platform UI/UX against Apple's Human 
 
 See [skills/apple-design/SKILL.md](skills/apple-design/SKILL.md).
 
+### visual-explainer
+
+Builds a short interactive HTML page or Claude artifact that shows how a piece of code works: a flow with its branches, a calculation, a state machine, rules, data mapping, calls between services, or a before/after of a fix. Each page has a finding as its title, up to three TL;DR cards, scenario presets, a live diagram or chart you can step through, and "where in code" references, with almost no prose. The page's logic lives in a pure `<script id="model">` that mirrors the code. `scripts/check_page.py` (Python 3.9+, node optional) runs the model's presets in node and compares them with expected values from tests or the ticket. It also flags trace steps that have no edge in the diagram, wordy blocks, a missing dark theme and widths that break a 360px screen. Ships `assets/template.html` (a flow explainer with step-through) and `references/patterns.md` (which picture fits which code shape). For chart choice and UX checks it can use [ui-ux-pro-max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) if that skill is installed (it needs Python 3.10+).
+
+See [skills/visual-explainer/SKILL.md](skills/visual-explainer/SKILL.md).
+
 ## Install
 
 Point Claude Code at this directory as a skills source, or copy a skill folder into `~/.claude/skills/`:
