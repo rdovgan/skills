@@ -82,6 +82,12 @@ Builds a short interactive HTML page or Claude artifact that shows how a piece o
 
 See [skills/visual-explainer/SKILL.md](skills/visual-explainer/SKILL.md).
 
+### ui-polish
+
+Polishes and checks a web interface. It reads the project's design system first, which outranks the built-in rules, then screenshots every page at 375, 768 and 1440 px and gives a verdict on corner radius, spacing, alignment, focal points, decoration, information density, color, responsiveness and product identity. It fixes findings at the source and shoots again. Ships `scripts/shoot.mjs` (Node, run from a project that has Playwright), which saves the shots with a side-by-side sheet per page and reports overflow, low contrast, text near the edge, nested radius mismatches, off-scale spacing and small tap targets.
+
+See [skills/ui-polish/SKILL.md](skills/ui-polish/SKILL.md).
+
 ## Install
 
 Point Claude Code at this directory as a skills source, or copy a skill folder into `~/.claude/skills/`:
