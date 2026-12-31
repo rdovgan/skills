@@ -88,6 +88,12 @@ Polishes and checks a web interface. It reads the project's design system first,
 
 See [skills/ui-polish/SKILL.md](skills/ui-polish/SKILL.md).
 
+### hallmark
+
+Design skill that keeps generated UIs from looking generated: a hard floor against common model defaults, a dealt theme so consecutive builds do not converge, and two verbs for existing code, `audit <target>` (report only) and `redesign <target>`. Ships `scripts/sloplint.mjs`, a gate checker (Node 18+; its `--render` tier also needs `puppeteer-core` and Chrome), and theme and capture scripts. `scripts/imagegen.mjs` calls Together AI only when `TOGETHER_API_KEY` is set. Vendored from [Nutlope/hallmark](https://github.com/Nutlope/hallmark) (MIT, v2.0.0, commit `04977e1`).
+
+See [skills/hallmark/SKILL.md](skills/hallmark/SKILL.md).
+
 ## Install
 
 Point Claude Code at this directory as a skills source, or copy a skill folder into `~/.claude/skills/`:
